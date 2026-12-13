@@ -1,6 +1,6 @@
 {
   "name": "df-pdf",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Lecteur minimaliste de livres dont vous êtes le héros (PDF)",
   "scripts": {
     "build": "node tools/build.mjs"
