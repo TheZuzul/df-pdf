@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DF Pdf — banc d'essai</title>
+<meta name="claude:search" content="Banc d'essai du lecteur DF Pdf, un lecteur PDF minimaliste pour livres dont vous êtes le héros. L'application tourne dans un cadre de téléphone, de tablette ou en pleine largeur ; on y dépose un PDF pour tester liens internes, zoom et historique. Fond sombre rouge et or.">
+<style>
+:root{color-scheme:dark;--bg:#160d0a;--ink:#f3ead8;--gold:#d9a937;--red:#8e1b14}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:radial-gradient(circle at 50% 0,#3a1a10,var(--bg) 60%) fixed;color:var(--ink);font:16px/1.5 system-ui,sans-serif;min-height:100vh}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding:14px max(16px,env(safe-area-inset-left));max-width:1240px;margin:auto}
+h1{font:700 26px/1.05 Georgia,serif;margin:0;color:var(--gold)}
+header p{margin:2px 0 0;color:#bfae93;font-size:14px}
+.seg{display:flex;background:#0006;border:1px solid #5a3a28;border-radius:12px;padding:3px}
+.seg button{font:inherit;color:var(--ink);background:none;border:0;border-radius:9px;padding:9px 14px;min-height:44px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--red);color:#fff}
+.seg button:focus-visible{outline:2px solid var(--gold)}
+main{display:flex;justify-content:center;padding:8px 16px 28px}
+.dev{background:#0b0b0b;border-radius:46px;padding:14px;box-shadow:0 0 0 2px #3a3a3a,0 30px 60px #000c;transition:width .25s,height .25s;position:relative;max-width:100%}
+.dev iframe{display:block;width:100%;height:100%;border:0;border-radius:32px;background:#1d1b19}
+.dev.phone{width:390px;height:min(820px,calc(100vh - 120px))}
+.dev.tablet{width:min(820px,100%);height:min(1100px,calc(100vh - 120px));border-radius:36px}
+.dev.tablet iframe{border-radius:20px}
+.dev.desk{width:min(1240px,100%);height:calc(100vh - 120px);border-radius:12px;padding:0;box-shadow:0 20px 50px #000a}
+.dev.desk iframe{border-radius:12px}
+.note{max-width:820px;margin:0 auto 32px;padding:0 16px;color:#bfae93;font-size:14px}
+</style>
+</head>
+<body>
+<header>
+  <div><h1>DF Pdf</h1><p>Banc d'essai — déposez un PDF dans l'écran, ou touchez « Ouvrir un PDF… ».</p></div>
+  <div class="seg" role="group" aria-label="Format d'écran">
+    <button id="b-phone" aria-pressed="true">Téléphone</button>
+    <button id="b-tablet" aria-pressed="false">Tablette</button>
+    <button id="b-desk" aria-pressed="false">Ordinateur</button>
+  </div>
+</header>
+<main><div id="dev" class="dev phone"><iframe id="app" src="app.html" title="DF Pdf"></iframe></div></main>
+<p class="note">Le lecteur fonctionne entièrement dans votre navigateur : le PDF n'est envoyé nulle part. Sur ordinateur, le pincement se remplace par Ctrl + molette ; Échap ouvre le menu. Le livre et l'historique sont gardés dans ce navigateur uniquement.</p>
+<script>
+{
+  const dev = document.getElementById("dev");
+  for (const k of ["phone", "tablet", "desk"]) {
+    document.getElementById("b-" + k).addEventListener("click", () => {
+      dev.className = "dev " + k;
+      for (const j of ["phone", "tablet", "desk"]) document.getElementById("b-" + j).setAttribute("aria-pressed", j === k);
+    });
+  }
+}
+</script>
+</body>
+</html>

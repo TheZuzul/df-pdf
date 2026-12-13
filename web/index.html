@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<!-- DF Pdf — GPL-3.0-or-later. Page autonome : aucune ressource réseau. -->
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob:; worker-src blob:; style-src 'unsafe-inline'; img-src data: blob:; font-src data: blob:; connect-src 'self' blob: data:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#1d1b19">
+<title>DF Pdf</title>
+<link rel="icon" href="/*ICON*/">
+<style>/*CSS*/</style>
+<script>
+/* Chargeur : décode PDF.js et ses ressources embarquées (base64) en mémoire. */
+window.DF = (() => {
+  const cache = {};
+  const bytes = (id) => {
+    if (cache[id]) return cache[id];
+    const el = document.getElementById(id);
+    if (!el) return null;
+    const s = atob(el.textContent.trim());
+    const u = new Uint8Array(s.length);
+    for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i);
+    el.textContent = "";
+    return (cache[id] = u);
+  };
+  const blobUrl = (id) => URL.createObjectURL(new Blob([bytes(id)], { type: "text/javascript" }));
+  class ResourceFactory {
+    constructor(o) { Object.assign(this, o); }
+    async fetch({ kind, filename }) {
+      const dir = kind === "wasmUrl" ? "wasm/" : kind === "standardFontDataUrl" ? "fonts/" : "cmaps/";
+      const b = bytes("r:" + dir + filename);
+      if (!b) throw new Error("Ressource absente : " + filename);
+      return b.slice();
+    }
+  }
+  return {
+    ResourceFactory,
+    async loadPdfjs() {
+      const lib = await import(blobUrl("r:pdf"));
+      lib.GlobalWorkerOptions.workerPort = new Worker(blobUrl("r:worker"));
+      return lib;
+    },
+  };
+})();
+</script>
+</head>
+<body>
+<div id="viewer"><div id="pages"></div></div>
+<div id="pageInd"></div>
+
+<button id="menuBtn" aria-label="Menu" title="Menu (Échap)">
+  <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+</button>
+<div id="scrim"></div>
+<aside id="drawer" aria-hidden="true">
+  <div class="brand"><img src="/*ICON*/" alt=""><b>DF Pdf</b></div>
+  <button id="openBtn" class="btn primary">Ouvrir un PDF…</button>
+  <h2>Livre en cours</h2>
+  <div id="dCurrent"></div>
+  <section id="dLinksSec">
+    <h2>Derniers liens suivis</h2>
+    <ul id="dLinks"></ul>
+  </section>
+  <h2>Bibliothèque</h2>
+  <ul id="dLib"></ul>
+  <div class="foot">Logiciel libre (GPL-3.0). Fonctionne hors ligne, ne collecte aucune donnée.<br>Rendu PDF : PDF.js (Apache-2.0).</div>
+</aside>
+
+<div id="welcome">
+  <div class="box">
+    <img src="/*ICON*/" alt="">
+    <h1>DF Pdf</h1>
+    <p>Lecteur de livres dont vous êtes le héros</p>
+    <button id="wOpen" class="btn primary">Ouvrir un PDF…</button>
+    <div class="hint">ou déposez un fichier PDF dans cette fenêtre</div>
+    <section id="wLibSec" hidden>
+      <h2>Livres récents</h2>
+      <ul id="wLib"></ul>
+    </section>
+  </div>
+</div>
+<div id="toast" role="status"></div>
+<input id="file" type="file" accept="application/pdf,.pdf" hidden>
+
+<!--RESOURCES-->
+<script type="module">/*APP*/</script>
+</body>
+</html>

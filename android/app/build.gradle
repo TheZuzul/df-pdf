@@ -1,0 +1,44 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'io.github.thezuzul.dfpdf'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'io.github.thezuzul.dfpdf'
+        minSdk 24          // Android 7.0
+        targetSdk 35
+        versionCode 1
+        versionName '0.1.0'
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            // Signature : voir README (variables DFPDF_KEYSTORE…) ; sinon APK non signé.
+            if (System.getenv('DFPDF_KEYSTORE')) {
+                signingConfig signingConfigs.create('dfpdf') {
+                    storeFile file(System.getenv('DFPDF_KEYSTORE'))
+                    storePassword System.getenv('DFPDF_KEYSTORE_PASSWORD')
+                    keyAlias System.getenv('DFPDF_KEY_ALIAS') ?: 'dfpdf'
+                    keyPassword System.getenv('DFPDF_KEY_PASSWORD') ?: System.getenv('DFPDF_KEYSTORE_PASSWORD')
+                }
+            }
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_11
+        targetCompatibility JavaVersion.VERSION_11
+    }
+
+    // Pas de bloc d'informations de dépendances signé par Google dans l'APK (F-Droid).
+    dependenciesInfo {
+        includeInApk false
+        includeInBundle false
+    }
+}
+
+// Aucune dépendance : seule l'API Android standard est utilisée.

@@ -1,0 +1,72 @@
+# Construit la version ordinateur (DF-Pdf.html) et l'APK Android à chaque push.
+# Les fichiers sont téléchargeables dans l'onglet « Actions » du dépôt (section Artifacts).
+# Sur une étiquette v*, une Release GitHub est créée avec les deux fichiers.
+name: build
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Outils (icônes)
+        run: sudo apt-get update && sudo apt-get install -y librsvg2-bin
+
+      - name: Version ordinateur
+        run: |
+          npm ci
+          node tools/build.mjs
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: APK
+        working-directory: android
+        env:
+          KEYSTORE_B64: ${{ secrets.DFPDF_KEYSTORE_B64 }}
+          DFPDF_KEYSTORE_PASSWORD: ${{ secrets.DFPDF_KEYSTORE_PASSWORD }}
+          DFPDF_KEY_ALIAS: ${{ secrets.DFPDF_KEY_ALIAS }}
+          DFPDF_KEY_PASSWORD: ${{ secrets.DFPDF_KEY_PASSWORD }}
+        run: |
+          chmod +x gradlew
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/dfpdf.jks"
+            export DFPDF_KEYSTORE="$RUNNER_TEMP/dfpdf.jks"
+            ./gradlew --no-daemon assembleRelease
+            cp app/build/outputs/apk/release/app-release.apk ../dist/DF-Pdf.apk
+          else
+            # Sans clé configurée : APK signé avec une clé de débogage (installable pour tester).
+            ./gradlew --no-daemon assembleDebug
+            cp app/build/outputs/apk/debug/app-debug.apk ../dist/DF-Pdf-debug.apk
+          fi
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DF-Pdf
+          path: |
+            dist/*.apk
+            dist/DF-Pdf.html
+
+      - name: Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/*.apk
+            dist/DF-Pdf.html
