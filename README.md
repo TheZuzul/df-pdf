@@ -59,9 +59,11 @@ node tools/build.mjs        # → dist/DF-Pdf.html et android/app/src/main/asset
 cd android && ./gradlew assembleDebug   # → app/build/outputs/apk/debug/app-debug.apk
 ```
 
-**Sur GitHub** : chaque push lance le workflow `build` ; l'APK et la page HTML sont
-téléchargeables dans *Actions › (dernière exécution) › Artifacts*. Une étiquette `v0.1.0`
-crée une Release avec les deux fichiers.
+**Sur GitHub** : chaque push sur `main` lance le workflow `build`, qui publie l'APK et la
+page HTML dans la Release `v<version>` (version lue dans `package.json`) ; ils sont aussi
+dans *Actions › (dernière exécution) › Artifacts*.
+
+**Télécharger** : https://github.com/TheZuzul/df-pdf/releases/latest
 
 ### APK signé (facultatif)
 

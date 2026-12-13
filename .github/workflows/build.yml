@@ -1,6 +1,7 @@
 # Construit la version ordinateur (DF-Pdf.html) et l'APK Android à chaque push.
 # Les fichiers sont téléchargeables dans l'onglet « Actions » du dépôt (section Artifacts).
-# Sur une étiquette v*, une Release GitHub est créée avec les deux fichiers.
+# Sur la branche main, une Release « v<version de package.json> » est créée (ou mise à jour)
+# avec l'APK et la page HTML ; l'étiquette correspondante est créée automatiquement.
 name: build
 
 on:
@@ -30,6 +31,7 @@ jobs:
         run: |
           npm ci
           node tools/build.mjs
+          echo "VERSION=$(node -p "require('./package.json').version")" >> "$GITHUB_ENV"
 
       - uses: actions/setup-java@v4
         with:
@@ -64,9 +66,15 @@ jobs:
             dist/DF-Pdf.html
 
       - name: Release
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: v${{ env.VERSION }}
+          name: DF Pdf ${{ env.VERSION }}
+          target_commitish: ${{ github.sha }}
+          body: |
+            APK Android (à installer sur téléphone ou tablette) et version ordinateur (DF-Pdf.html, à ouvrir dans un navigateur).
+            Aucune permission, aucun accès réseau.
           files: |
             dist/*.apk
             dist/DF-Pdf.html
