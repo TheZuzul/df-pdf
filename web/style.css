@@ -1,12 +1,30 @@
 /* DF Pdf — GPL-3.0-or-later */
 :root {
-  --bg: #1d1b19;
+  /* thème clair */
+  --bg: #cfc9bf;
   --panel: #f3ead8;
   --ink: #2a1d14;
   --muted: #7b6a58;
   --red: #8e1b14;
-  --gold: #d9a937;
+  --gold: #b8893a;
   --line: #d9cbb0;
+  --btn: #fffaf0;
+  --welcome: #ece4d4;
+  --winked: #2a1d14;
+  color-scheme: light;
+}
+body.dark {
+  /* thème sombre (par défaut) */
+  --bg: #121110;
+  --panel: #1f1c1a;
+  --ink: #ebe3d4;
+  --muted: #9c9182;
+  --red: #9c3227;
+  --gold: #c9a24a;
+  --line: #38322c;
+  --btn: #2a2622;
+  --welcome: #161412;
+  --winked: #ebe3d4;
   color-scheme: dark;
 }
 * { box-sizing: border-box; }
@@ -17,12 +35,21 @@ button { font: inherit; color: inherit; }
 [hidden] { display: none !important; }
 
 /* ---------- lecteur ---------- */
-#viewer { position: fixed; inset: 0; overflow: auto; touch-action: pan-x pan-y;
+#viewer { position: fixed; inset: 0; overflow: auto; touch-action: pan-x pan-y; scrollbar-gutter: stable; background: var(--bg);
           -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
 #pages { width: max-content; min-width: 100%; padding: 0 0 40vh; will-change: transform; }
 .page { position: relative; margin: 0 auto 6px; background: #fff; box-shadow: 0 1px 6px #0006; }
 .page:first-child { margin-top: 0; }
 .cv, .cv canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+body.dark .page { background: #1c1b1a; box-shadow: 0 1px 6px #000; }
+body.dark .cv canvas { filter: invert(.88) hue-rotate(180deg); }   /* pages sombres */
+body.grab #viewer { cursor: grabbing; }
+/* repère du paragraphe d'arrivée */
+.hl { position: absolute; pointer-events: none; border: 3px solid var(--gold); border-radius: 6px;
+      background: rgba(201, 162, 74, .28); box-shadow: 0 0 0 4px rgba(201, 162, 74, .25); animation: hlp 1s ease-in-out 3; }
+.hl.band { border-width: 0 0 0 6px; border-radius: 0; left: 0; right: 0; height: 2.2%; background: rgba(201, 162, 74, .18); box-shadow: none; }
+@keyframes hlp { 50% { box-shadow: 0 0 0 12px rgba(201, 162, 74, 0); transform: scale(1.12); } }
+@media (prefers-reduced-motion: reduce) { .hl { animation: none; } }
 .links { position: absolute; inset: 0; }
 .lnk { position: absolute; display: block; border-radius: 3px; }
 .lnk:active, .lnk:focus-visible { background: rgba(217, 169, 55, .35); outline: 2px solid rgba(142, 27, 20, .55); }
@@ -44,7 +71,7 @@ button { font: inherit; color: inherit; }
 #scrim { position: fixed; inset: 0; background: #0007; z-index: 30; opacity: 0; pointer-events: none; transition: opacity .2s; }
 #scrim.open { opacity: 1; pointer-events: auto; }
 #drawer { position: fixed; top: 0; right: 0; bottom: 0; width: min(340px, 88vw); z-index: 31;
-          background: var(--panel); transform: translateX(105%); transition: transform .22s ease;
+          background: var(--panel); color: var(--ink); transform: translateX(105%); transition: transform .22s ease;
           overflow-y: auto; padding: max(14px, env(safe-area-inset-top)) 16px 24px; box-shadow: -4px 0 20px #0008; }
 #drawer.open { transform: none; }
 .brand { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
@@ -54,18 +81,36 @@ h2 { font: 700 12px system-ui, sans-serif; text-transform: uppercase; letter-spa
      margin: 18px 0 6px; border-bottom: 1px solid var(--line); padding-bottom: 4px; }
 .bookname { font: 600 17px Georgia, serif; margin: 2px 0 8px; overflow-wrap: anywhere; }
 .row { display: flex; align-items: center; gap: 8px; margin: 6px 0; flex-wrap: wrap; }
-.row input { width: 5em; font: inherit; padding: 4px 6px; border: 1px solid var(--line); border-radius: 6px; background: #fff; color: var(--ink); }
+.row input { width: 5em; font: inherit; padding: 4px 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--btn); color: var(--ink); }
 .zoom button { min-width: 40px; }
 #zLabel { min-width: 4em; text-align: center; font-variant-numeric: tabular-nums; }
 .muted { color: var(--muted); }
 .btn, .row button, #drawer li > button:first-child, #welcome li button {
-  border: 1px solid var(--line); background: #fffaf0; border-radius: 8px; padding: 7px 12px; cursor: pointer; }
+  border: 1px solid var(--line); background: var(--btn); color: var(--ink); border-radius: 8px; padding: 7px 12px; cursor: pointer; }
 .btn.primary { background: var(--red); color: #fff; border-color: var(--red); width: 100%; font-weight: 600; padding: 10px; }
 button.ghost { background: transparent; }
 ul { list-style: none; margin: 0; padding: 0; }
 #drawer li, #welcome li { display: flex; gap: 6px; margin: 5px 0; }
 #drawer li > button:first-child, #welcome li button { flex: 1; display: flex; justify-content: space-between; gap: 8px; text-align: left; min-width: 0; }
 .lbl { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* derniers liens : rang, numéro de paragraphe en avant, puis page */
+#dLinks button { align-items: center; justify-content: flex-start !important; }
+.idx { flex: none; width: 1.6em; height: 1.6em; border-radius: 50%; display: grid; place-items: center;
+       background: var(--line); color: var(--muted); font-size: 13px; font-weight: 700; }
+.num { font: 700 21px/1.1 Georgia, serif; color: var(--red); flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+body.dark .num { color: var(--gold); }
+/* bibliothèque : nom complet sur plusieurs lignes */
+#dLib button:first-child, #wLib button { flex-direction: column; align-items: flex-start; gap: 1px !important; }
+#dLib .lbl, #wLib .lbl { white-space: normal; overflow: visible; overflow-wrap: anywhere; line-height: 1.25; }
+/* interrupteur mode sombre */
+.switch { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 8px 0; cursor: pointer; min-height: 44px; }
+.switch input { appearance: none; -webkit-appearance: none; width: 46px; height: 26px; border-radius: 13px; margin: 0;
+                background: var(--line); position: relative; cursor: pointer; transition: background .2s; flex: none; }
+.switch input::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%;
+                       background: #fff; transition: transform .2s; box-shadow: 0 1px 3px #0005; }
+.switch input:checked { background: var(--gold); }
+.switch input:checked::after { transform: translateX(20px); }
+.switch input:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 .pg { color: var(--muted); white-space: nowrap; font-size: 14px; font-variant-numeric: tabular-nums; }
 #drawer li.cur > button:first-child { border-color: var(--gold); box-shadow: inset 3px 0 0 var(--gold); }
 .del { border: 0; background: transparent; color: var(--muted); cursor: pointer; padding: 0 6px; }
@@ -73,15 +118,15 @@ li.empty { font-size: 14px; }
 .foot { margin-top: 24px; font-size: 12px; color: var(--muted); }
 
 /* ---------- accueil ---------- */
-#welcome { position: fixed; inset: 0; display: grid; place-items: center; padding: 24px; z-index: 10; background:
-           radial-gradient(circle at 50% 30%, #3a2416, var(--bg) 70%); color: #f3ead8; }
+#welcome { position: fixed; inset: 0; display: grid; place-items: center; padding: 24px; z-index: 10; overflow-y: auto;
+           background: var(--welcome); color: var(--winked); }
 #welcome .box { width: min(380px, 100%); text-align: center; }
-#welcome img { width: 96px; height: 96px; border-radius: 22px; box-shadow: 0 6px 24px #000a; }
+#welcome img { width: 96px; height: 96px; border-radius: 22px; box-shadow: 0 6px 24px #0006; }
 #welcome h1 { font: 700 30px Georgia, serif; margin: 14px 0 4px; color: var(--gold); letter-spacing: 1px; }
-#welcome p { margin: 0 0 20px; color: #cdbfa6; }
-#welcome .hint { font-size: 13px; margin-top: 14px; color: #9c8d77; }
-#welcome h2 { color: #9c8d77; border-color: #4a3a2c; text-align: left; }
-#welcome li button { color: var(--ink); }
+#welcome .switch { max-width: 220px; margin: 18px auto 0; font-size: 14px; color: var(--muted); }
+#welcome p { margin: 0 0 20px; color: var(--muted); }
+#welcome .hint { font-size: 13px; margin-top: 14px; color: var(--muted); }
+#welcome h2 { text-align: left; }
 body.drag::after { content: "Déposez le PDF ici"; position: fixed; inset: 10px; z-index: 50; border: 3px dashed var(--gold);
                    border-radius: 16px; display: grid; place-items: center; color: var(--gold); font: 700 22px Georgia, serif; background: #000a; }
 
@@ -89,3 +134,6 @@ body.drag::after { content: "Déposez le PDF ici"; position: fixed; inset: 10px;
 #toast { position: fixed; left: 50%; top: 18px; transform: translate(-50%, -80px); z-index: 60; background: #222; color: #fff;
          padding: 8px 14px; border-radius: 10px; transition: transform .2s; max-width: 90vw; font-size: 14px; }
 #toast.show { transform: translate(-50%, 0); }
+body.dark #menuBtn { background: #c9a24a; opacity: .35; }
+body.dark .brand b { color: var(--gold); }
+body.dark .btn.primary { background: #7a2a20; border-color: #7a2a20; }

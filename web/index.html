@@ -45,7 +45,10 @@ window.DF = (() => {
 })();
 </script>
 </head>
-<body>
+<body class="dark">
+<script>/* thème appliqué avant l'affichage (sombre par défaut) */
+try { const m = JSON.parse(localStorage.getItem("dfpdf.meta.v1") || "{}"); if (m.prefs && m.prefs.dark === false) document.body.classList.remove("dark"); } catch (e) {}
+</script>
 <div id="viewer"><div id="pages"></div></div>
 <div id="pageInd"></div>
 
@@ -64,6 +67,8 @@ window.DF = (() => {
   </section>
   <h2>Bibliothèque</h2>
   <ul id="dLib"></ul>
+  <h2>Affichage</h2>
+  <label class="switch"><span>Mode sombre</span><input type="checkbox" role="switch" class="darkSw"></label>
   <div class="foot">Logiciel libre (GPL-3.0). Fonctionne hors ligne, ne collecte aucune donnée.<br>Rendu PDF : PDF.js (Apache-2.0).</div>
 </aside>
 
@@ -74,6 +79,7 @@ window.DF = (() => {
     <p>Lecteur de livres dont vous êtes le héros</p>
     <button id="wOpen" class="btn primary">Ouvrir un PDF…</button>
     <div class="hint">ou déposez un fichier PDF dans cette fenêtre</div>
+    <label class="switch"><span>Mode sombre</span><input type="checkbox" role="switch" class="darkSw"></label>
     <section id="wLibSec" hidden>
       <h2>Livres récents</h2>
       <ul id="wLib"></ul>

@@ -28,7 +28,8 @@ let pages = [];          // {el, canvasWrap, links, w, h, rendered, scaleDone, t
 let zoom = 1;            // facteur appliqué à la largeur de référence
 let baseW = 0;           // largeur CSS d'une page à zoom 1
 let backStack = [];      // positions avant chaque lien suivi (session)
-let meta = loadMeta();   // { books: {id: {...}}, last: id }
+let meta = loadMeta();   // { books: {id: {...}}, last: id, prefs: {dark} }
+meta.prefs ||= { dark: true };
 
 /* ---------- éléments ---------- */
 const $ = (s) => document.querySelector(s);
@@ -128,7 +129,8 @@ async function openBook(b, data) {
   meta.last = b.id;
   pruneLibrary();
   saveMeta();
-  zoom = b.zoom || 1;
+  zoom = 1;               // ouverture : page entière en largeur
+  b.zoom = 1;
   backStack = [];
   welcome.hidden = true;
   document.title = `${b.name} — DF Pdf`;
@@ -158,7 +160,7 @@ let io = null;
 async function buildPages() {
   const first = await doc.getPage(1);
   const vp1 = first.getViewport({ scale: 1 });
-  computeBaseWidth(vp1.width);
+  computeBaseWidth();
   const frag = document.createDocumentFragment();
   for (let i = 1; i <= doc.numPages; i++) {
     const el = document.createElement("div");
@@ -174,6 +176,7 @@ async function buildPages() {
                  rendered: 0, task: null, linksDone: false, text: null });
   }
   pagesEl.append(frag);
+  computeBaseWidth();   // la barre de défilement a pu apparaître
   layout();
   io?.disconnect();
   io = new IntersectionObserver(onIntersect, { root: viewer, rootMargin: "150% 0px" });
@@ -181,11 +184,12 @@ async function buildPages() {
   sizeAllPages();   // en arrière-plan : vraies dimensions de chaque page
 }
 
-function computeBaseWidth(pdfW) {
-  const avail = viewer.clientWidth;
-  // Téléphone : pleine largeur. Grand écran : page lisible, limitée en largeur.
+function computeBaseWidth() {
+  const avail = viewer.clientWidth;   // largeur réellement visible (hors barre de défilement)
+  // Téléphone / tablette en portrait : page entière à la largeur de l'écran.
+  // Grand écran : page lisible, limitée en largeur.
   baseW = avail < 700 ? avail : Math.min(avail - 32, 900);
-  if (!pdfW) return;
+  lastW = avail;
 }
 
 function pageCssSize(p) {
@@ -376,6 +380,64 @@ async function followLink(p, pr, a) {
   goTo(target.page, target.top);
   const label = await linkLabel(p, pr, a.rect);
   rememberLink({ label, page: target.page, top: target.top, from: p.n });
+  highlightTarget(target, label);
+}
+
+/* Met en évidence le numéro du paragraphe d'arrivée (ou, à défaut, la ligne visée). */
+let hlEl = null;
+async function highlightTarget(t, label) {
+  hlEl?.remove(); hlEl = null;
+  const p = pages[t.page - 1];
+  if (!p || !doc) return;
+  try {
+    const pr = p.proxy || (p.proxy = await doc.getPage(t.page));
+    const vp = pr.getViewport({ scale: 1 });
+    const num = (label || "").match(/\d+/)?.[0];
+    let box = null;
+    if (num) {
+      if (!p.text) p.text = await pr.getTextContent();
+      const exact = new RegExp(`^\\D{0,2}${num}\\D{0,2}$`), inside = new RegExp(`(^|\\D)${num}(\\D|$)`);
+      let best = null, bestD = Infinity;
+      for (const pass of [exact, inside]) {
+        for (const it of p.text.items) {
+          const str = it.str || "";
+          if (!pass.test(str.trim())) continue;
+          const h = it.height || Math.hypot(it.transform[2], it.transform[3]) || 10;
+          const x0 = it.transform[4], y0 = it.transform[5];
+          // distance à la destination : on préfère un numéro juste sous le haut visé
+          const d = t.top == null ? 0 : Math.abs(y0 + h - t.top) + (y0 + h > t.top + 24 ? 500 : 0);
+          if (d >= bestD) continue;
+          let x = x0, w = it.width;
+          if (pass === inside) {
+            const i = str.search(inside) + (/\d/.test(str[str.search(inside)]) ? 0 : 1);
+            const cw = it.width / Math.max(str.length, 1);
+            x = x0 + i * cw; w = num.length * cw;
+          }
+          bestD = d; best = { x, y: y0, w, h };
+        }
+        if (best) break;
+      }
+      if (best && (t.top == null || bestD < 400)) box = best;
+    }
+    const el = document.createElement("div");
+    if (box) {
+      const [ax, ay] = vp.convertToViewportPoint(box.x, box.y + box.h);
+      const [bx, by] = vp.convertToViewportPoint(box.x + box.w, box.y - box.h * 0.25);
+      const pad = Math.max(4, box.h * 0.35);
+      const L = Math.min(ax, bx) - pad, T = Math.min(ay, by) - pad;
+      el.className = "hl";
+      el.style.left = (L / vp.width * 100) + "%";
+      el.style.top = (T / vp.height * 100) + "%";
+      el.style.width = ((Math.abs(bx - ax) + 2 * pad) / vp.width * 100) + "%";
+      el.style.height = ((Math.abs(by - ay) + 2 * pad) / vp.height * 100) + "%";
+    } else if (t.top != null) {
+      const [, ty] = vp.convertToViewportPoint(0, t.top);
+      el.className = "hl band";
+      el.style.top = (ty / vp.height * 100) + "%";
+    } else return;
+    p.el.append(el);
+    hlEl = el;
+  } catch (e) { console.warn("repère", e); }
 }
 
 function rememberLink(l) {
@@ -395,7 +457,7 @@ function goTo(pageNum, pdfTop = null, frac = 0) {
   let y = p.el.offsetTop;
   if (pdfTop != null) {
     const { h } = pageCssSize(p);
-    y += Math.max(0, (p.h - pdfTop) / p.h * h) - 12;  // PDF : origine en bas
+    y += Math.max(0, (p.h - pdfTop) / p.h * h) - 48;  // PDF : origine en bas
   } else {
     y += frac * p.el.offsetHeight - (frac ? 0 : 8);
   }
@@ -431,7 +493,7 @@ viewer.addEventListener("scroll", () => {
   saveTimer = setTimeout(() => {
     if (!book) return;
     const pos = savePosition();
-    book.page = pos.page; book.off = pos.off; book.zoom = zoom;
+    book.page = pos.page; book.off = pos.off;
     saveMeta();
   }, 400);
 }, { passive: true });
@@ -450,7 +512,6 @@ function setZoom(z, cx = viewer.clientWidth / 2, cy = viewer.clientHeight / 2) {
   layout();
   viewer.scrollLeft = Math.max(0, ax * r - cx);
   viewer.scrollTop = Math.max(0, (ay - padTop) * r + padTop - cy);
-  if (book) { book.zoom = zoom; saveMeta(); }
   updateZoomLabel();
   scheduleRender();
 }
@@ -492,17 +553,47 @@ viewer.addEventListener("wheel", (e) => {
   setZoom(zoom * Math.exp(-e.deltaY * 0.0025), e.clientX - rc.left, e.clientY - rc.top);
 }, { passive: false });
 
-let rzTimer = 0;
-window.addEventListener("resize", () => {
+let rzTimer = 0, lastW = 0;
+const viewerRO = new ResizeObserver(() => {
+  if (viewer.clientWidth === lastW) return;
+  lastW = viewer.clientWidth;
   clearTimeout(rzTimer);
   rzTimer = setTimeout(() => {
-    if (!doc) return;
+    if (!doc) { computeBaseWidth(); return; }
     const pos = savePosition();
     computeBaseWidth();
     layout();
     goTo(pos.page, null, pos.off);
-  }, 150);
+  }, 120);
 });
+viewerRO.observe(viewer);
+
+/* Navigation latérale à la souris : glisser la page (le tactile défile nativement). */
+let drag = null;
+viewer.addEventListener("pointerdown", (e) => {
+  if (e.pointerType !== "mouse" || e.button !== 0 || !doc) return;
+  drag = { x: e.clientX, y: e.clientY, l: viewer.scrollLeft, t: viewer.scrollTop, moved: false };
+});
+window.addEventListener("pointermove", (e) => {
+  if (!drag) return;
+  const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+  if (!drag.moved && Math.hypot(dx, dy) < 5) return;
+  if (!drag.moved) { drag.moved = true; document.body.classList.add("grab"); }
+  viewer.scrollLeft = drag.l - dx;
+  viewer.scrollTop = drag.t - dy;
+});
+window.addEventListener("pointerup", () => {
+  if (!drag) return;
+  const moved = drag.moved;
+  drag = null;
+  document.body.classList.remove("grab");
+  if (moved) {   // pas de clic sur un lien en fin de glissement
+    const stop = (ev) => { ev.stopPropagation(); ev.preventDefault(); };
+    window.addEventListener("click", stop, { capture: true, once: true });
+    setTimeout(() => window.removeEventListener("click", stop, { capture: true }), 0);
+  }
+});
+viewer.addEventListener("dragstart", (e) => e.preventDefault());
 
 /* =====================================================================
  * Menu (masqué par défaut)
@@ -527,7 +618,7 @@ function renderDrawer() {
     updateZoomLabel();
     const L = book.links || [];
     links.innerHTML = L.length
-      ? L.map((l, i) => `<li><button data-link="${i}"><span class="lbl">${esc(l.label || "Page " + l.page)}</span><span class="pg">p. ${l.page}</span></button></li>`).join("")
+      ? L.map((l, i) => `<li><button data-link="${i}"><span class="idx">${i + 1}</span><span class="num">${esc(l.label || "Page " + l.page)}</span><span class="pg">page ${l.page}</span></button></li>`).join("")
       : `<li class="muted empty">Aucun lien suivi pour l'instant.</li>`;
     $("#dLinksSec").hidden = false;
   } else {
@@ -554,6 +645,7 @@ drawer.addEventListener("click", (e) => {
     backStack.push(savePosition());
     goTo(l.page, l.top);
     rememberLink(l);           // remonte en tête de liste
+    highlightTarget(l, l.label);
     closeDrawer();
   } else if (t.dataset.book) {
     if (book && t.dataset.book === book.id) { closeDrawer(); return; }
@@ -580,6 +672,20 @@ function removeBook(id) {
   if (book && book.id === id) { book = null; closeDoc(); welcome.hidden = false; document.title = "DF Pdf"; }
   renderDrawer();
 }
+
+/* ---------- mode sombre (activé par défaut) ---------- */
+function applyTheme() {
+  const dark = meta.prefs.dark !== false;
+  document.body.classList.toggle("dark", dark);
+  document.querySelectorAll(".darkSw").forEach((c) => (c.checked = dark));
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", dark ? "#121110" : "#cfc9bf");
+}
+document.addEventListener("change", (e) => {
+  if (!e.target.classList?.contains("darkSw")) return;
+  meta.prefs.dark = e.target.checked;
+  saveMeta();
+  applyTheme();
+});
 
 /* ---------- écran d'accueil ---------- */
 function renderWelcomeLib(books) {
@@ -639,6 +745,7 @@ window.dfOpenUrl = async (url, name) => {
 };
 
 /* ---------- démarrage ---------- */
+applyTheme();
 computeBaseWidth();
 renderDrawer();
 if (meta.last && meta.books[meta.last]) openStored(meta.last);
