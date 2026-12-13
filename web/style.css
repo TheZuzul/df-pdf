@@ -137,3 +137,17 @@ body.drag::after { content: "Déposez le PDF ici"; position: fixed; inset: 10px;
 body.dark #menuBtn { background: #c9a24a; opacity: .35; }
 body.dark .brand b { color: var(--gold); }
 body.dark .btn.primary { background: #7a2a20; border-color: #7a2a20; }
+/* bouton du menu personnalisable */
+#menuBtn { color: #fff; }
+.btn.wide { width: 100%; text-align: left; }
+#btnPanel { margin: 10px 0 4px; padding: 12px; border: 1px solid var(--line); border-radius: 10px; }
+.swrow { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
+#btnSwatches { display: contents; }
+.sw { width: 32px; height: 32px; border-radius: 50%; border: 2px solid var(--line); cursor: pointer; padding: 0; }
+.sw[aria-pressed="true"] { outline: 3px solid var(--gold); outline-offset: 2px; }
+.pick { width: 32px; height: 32px; border-radius: 50%; overflow: hidden; border: 2px dashed var(--muted); display: grid; place-items: center; cursor: pointer; }
+.pick input { width: 52px; height: 52px; border: 0; padding: 0; background: none; cursor: pointer; }
+.oprow { display: flex; align-items: center; gap: 10px; margin: 12px 0 8px; }
+.oprow input { flex: 1; accent-color: var(--gold); min-height: 32px; }
+#btnOpV { width: 3.5em; text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); }
+li.more button { width: 100%; justify-content: center !important; align-items: center !important; color: var(--muted); border-style: dashed !important; }

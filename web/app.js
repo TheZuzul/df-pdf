@@ -626,10 +626,12 @@ function renderDrawer() {
     $("#dLinksSec").hidden = true;
   }
   const books = Object.values(meta.books).sort((a, b) => (b.opened || 0) - (a.opened || 0));
+  const shown = libAll ? books : books.slice(0, LIB_SHOWN);
   lib.innerHTML = books.length
-    ? books.map((b) => `<li class="${book && b.id === book.id ? "cur" : ""}"><button data-book="${esc(b.id)}">
+    ? shown.map((b) => `<li class="${book && b.id === book.id ? "cur" : ""}"><button data-book="${esc(b.id)}">
         <span class="lbl">${esc(b.name)}</span><span class="pg">p. ${b.page || 1}${b.pages ? " / " + b.pages : ""}</span></button>
         <button class="del" data-del="${esc(b.id)}" title="Retirer de la bibliothèque" aria-label="Retirer">✕</button></li>`).join("")
+      + moreButton(books.length)
     : `<li class="muted empty">Bibliothèque vide.</li>`;
   renderWelcomeLib(books);
 }
@@ -685,12 +687,62 @@ document.addEventListener("change", (e) => {
   meta.prefs.dark = e.target.checked;
   saveMeta();
   applyTheme();
+  applyMenuButton();
 });
+
+/* ---------- bibliothèque : 5 derniers livres, puis « Afficher plus » ---------- */
+const LIB_SHOWN = 5;
+let libAll = false;
+function moreButton(n) {
+  if (n <= LIB_SHOWN) return "";
+  return `<li class="more"><button class="moreBtn ghost" data-more="1">${libAll ? "Afficher moins" : `Afficher plus (${n - LIB_SHOWN})`}</button></li>`;
+}
+document.addEventListener("click", (e) => {
+  if (!e.target.closest?.("[data-more]")) return;
+  libAll = !libAll;
+  renderDrawer();
+});
+
+/* ---------- bouton du menu : couleur et transparence ---------- */
+const BTN_COLORS = ["#c9a24a", "#9c3227", "#3f6b4f", "#3b5a7a", "#ffffff", "#000000"];
+function applyMenuButton() {
+  const c = meta.prefs.btnColor, a = meta.prefs.btnAlpha;
+  const st = menuBtn.style;
+  if (c) {
+    st.background = c;
+    // pictogramme clair ou foncé selon la couleur choisie
+    const n = parseInt(c.slice(1), 16), lum = (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255;
+    st.color = lum > 0.6 ? "#111" : "#fff";
+  } else { st.background = ""; st.color = ""; }
+  st.opacity = a != null ? a : "";
+  const cur = c || getComputedStyle(menuBtn).backgroundColor;
+  const alpha = a != null ? a : +getComputedStyle(menuBtn).opacity;
+  const op = $("#btnOp"), opv = $("#btnOpV");
+  if (op) { op.value = Math.round(alpha * 100); opv.textContent = Math.round(alpha * 100) + " %"; }
+  document.querySelectorAll(".sw").forEach((b) => b.setAttribute("aria-pressed", b.dataset.c === c));
+  const pick = $("#btnPick"); if (pick && c) pick.value = c;
+}
+$("#btnSet").addEventListener("click", () => {
+  const p = $("#btnPanel"), open = p.hidden;
+  p.hidden = !open;
+  $("#btnSet").setAttribute("aria-expanded", open);
+});
+$("#btnSwatches").innerHTML = BTN_COLORS.map((c) => `<button class="sw" data-c="${c}" style="background:${c}" aria-label="Couleur ${c}"></button>`).join("");
+$("#btnPanel").addEventListener("click", (e) => {
+  const b = e.target.closest("button");
+  if (!b) return;
+  if (b.dataset.c) meta.prefs.btnColor = b.dataset.c;
+  else if (b.id === "btnReset") { delete meta.prefs.btnColor; delete meta.prefs.btnAlpha; }
+  saveMeta(); applyMenuButton();
+});
+$("#btnPick").addEventListener("input", (e) => { meta.prefs.btnColor = e.target.value; saveMeta(); applyMenuButton(); });
+$("#btnOp").addEventListener("input", (e) => { meta.prefs.btnAlpha = +e.target.value / 100; saveMeta(); applyMenuButton(); });
 
 /* ---------- écran d'accueil ---------- */
 function renderWelcomeLib(books) {
   const w = $("#wLib");
-  w.innerHTML = books.slice(0, 8).map((b) => `<li><button data-book="${esc(b.id)}"><span class="lbl">${esc(b.name)}</span><span class="pg">p. ${b.page || 1}</span></button></li>`).join("");
+  w.innerHTML = (libAll ? books : books.slice(0, LIB_SHOWN)).map((b) => `<li><button data-book="${esc(b.id)}"><span class="lbl">${esc(b.name)}</span><span class="pg">p. ${b.page || 1}</span></button></li>`).join("")
+    + moreButton(books.length);
   $("#wLibSec").hidden = !books.length;
 }
 welcome.addEventListener("click", (e) => {
@@ -746,6 +798,7 @@ window.dfOpenUrl = async (url, name) => {
 
 /* ---------- démarrage ---------- */
 applyTheme();
+applyMenuButton();
 computeBaseWidth();
 renderDrawer();
 if (meta.last && meta.books[meta.last]) openStored(meta.last);

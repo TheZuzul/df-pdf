@@ -53,7 +53,7 @@ try { const m = JSON.parse(localStorage.getItem("dfpdf.meta.v1") || "{}"); if (m
 <div id="pageInd"></div>
 
 <button id="menuBtn" aria-label="Menu" title="Menu (Échap)">
-  <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
 </button>
 <div id="scrim"></div>
 <aside id="drawer" aria-hidden="true">
@@ -69,6 +69,13 @@ try { const m = JSON.parse(localStorage.getItem("dfpdf.meta.v1") || "{}"); if (m
   <ul id="dLib"></ul>
   <h2>Affichage</h2>
   <label class="switch"><span>Mode sombre</span><input type="checkbox" role="switch" class="darkSw"></label>
+  <button id="btnSet" class="btn wide" aria-expanded="false" aria-controls="btnPanel">Couleur du bouton de menu…</button>
+  <div id="btnPanel" hidden>
+    <div class="swrow"><div id="btnSwatches"></div>
+      <label class="pick" title="Autre couleur"><input id="btnPick" type="color" value="#c9a24a" aria-label="Autre couleur"></label></div>
+    <label class="oprow"><span>Opacité</span><input id="btnOp" type="range" min="10" max="100" step="5"><span id="btnOpV"></span></label>
+    <button id="btnReset" class="btn ghost">Par défaut</button>
+  </div>
   <div class="foot">Logiciel libre (GPL-3.0). Fonctionne hors ligne, ne collecte aucune donnée.<br>Rendu PDF : PDF.js (Apache-2.0).</div>
 </aside>
 
