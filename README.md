@@ -14,6 +14,7 @@ tablette (Android) et ordinateur (page HTML autonome).
    et de la position de lecture. Au lancement, le dernier livre se rouvre là où vous l'avez laissé.
 4. Permet de **parcourir librement** le PDF (défilement continu, saut à une page).
 5. **Zoom** : pincement à deux doigts, Ctrl + molette, ou boutons − / + / Largeur du menu.
+6. ** mode sombre** : passe le pdf en dark mode, idéal pour lire dans le noir au lit sous la couette comme quand on avait 8 ans.
 
 Le menu est **masqué par défaut** : un petit bouton rond discret en haut à droite l'ouvre.
 Bouton Retour d'Android : ferme le menu, sinon revient à l'endroit d'où vous avez suivi le
