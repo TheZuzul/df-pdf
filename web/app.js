@@ -159,7 +159,10 @@ let io = null;
 
 async function buildPages() {
   const first = await doc.getPage(1);
-  const vp1 = first.getViewport({ scale: 1 });
+  // Dimensions supposées des pages pas encore lues : celles de la page 2 (page de texte),
+  // pas celles de la couverture.
+  const second = doc.numPages > 1 ? await doc.getPage(2) : first;
+  const vp1 = first.getViewport({ scale: 1 }), vp2 = second.getViewport({ scale: 1 });
   computeBaseWidth();
   const frag = document.createDocumentFragment();
   for (let i = 1; i <= doc.numPages; i++) {
@@ -172,7 +175,8 @@ async function buildPages() {
     links.className = "links";
     el.append(wrap, links);
     frag.append(el);
-    pages.push({ n: i, el, wrap, links, w: vp1.width, h: vp1.height, sized: i === 1, proxy: i === 1 ? first : null,
+    const known = i === 1 ? [first, vp1] : i === 2 ? [second, vp2] : [null, vp2];
+    pages.push({ n: i, el, wrap, links, w: known[1].width, h: known[1].height, sized: i <= 2, proxy: known[0],
                  rendered: 0, task: null, linksDone: false, text: null });
   }
   pagesEl.append(frag);
@@ -193,7 +197,7 @@ function computeBaseWidth() {
 }
 
 function pageCssSize(p) {
-  const w = baseW * zoom * (p.w / pages[0].w);
+  const w = baseW * zoom;           // chaque page (texte ou couverture) occupe toute la largeur
   return { w, h: w * (p.h / p.w) };
 }
 
@@ -516,10 +520,31 @@ function setZoom(z, cx = viewer.clientWidth / 2, cy = viewer.clientHeight / 2) {
   scheduleRender();
 }
 
-let pinch = null;
+/* Lecture verticale en zoom : le défilement natif est vertical seulement (touch-action: pan-y).
+ * Le déplacement latéral n'est pris en compte que pour un geste nettement horizontal :
+ * la position horizontale reste « gelée » pendant la lecture. */
+let hpan = null;
+const HPAN_START = 22;   // px de mouvement horizontal avant de déverrouiller
+viewer.addEventListener("touchstart", (e) => {
+  hpan = e.touches.length === 1 && doc
+    ? { x: e.touches[0].clientX, y: e.touches[0].clientY, l: viewer.scrollLeft, mode: null, x0: 0 }
+    : null;
+}, { passive: true });
+viewer.addEventListener("touchmove", (e) => {
+  if (!hpan || e.touches.length !== 1) return;
+  const dx = e.touches[0].clientX - hpan.x, dy = e.touches[0].clientY - hpan.y;
+  if (!hpan.mode) {
+    if (Math.abs(dx) > HPAN_START && Math.abs(dx) > 1.6 * Math.abs(dy)) { hpan.mode = "h"; hpan.x0 = dx; }
+    else if (Math.abs(dy) > 10) hpan.mode = "v";
+  }
+  if (hpan.mode === "h") viewer.scrollLeft = hpan.l - (dx - hpan.x0);
+}, { passive: true });
+viewer.addEventListener("touchend", () => { hpan = null; }, { passive: true });
+
+let pinch = null, pinchEnd = 0;
 const dist = (t) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
 viewer.addEventListener("touchstart", (e) => {
-  if (e.touches.length === 2 && doc) {
+  if (e.touches.length === 2 && doc && !drawer.classList.contains("open")) {
     const rc = viewer.getBoundingClientRect();
     pinch = {
       d0: dist(e.touches), z0: zoom, r: 1,
@@ -540,6 +565,7 @@ const endPinch = (e) => {
   if (!pinch || e.touches.length >= 2) return;
   const { z0, r, cx, cy } = pinch;
   pinch = null;
+  pinchEnd = Date.now();
   pagesEl.style.transform = "";
   setZoom(z0 * r, cx, cy);
 };
@@ -547,7 +573,7 @@ viewer.addEventListener("touchend", endPinch);
 viewer.addEventListener("touchcancel", endPinch);
 
 viewer.addEventListener("wheel", (e) => {
-  if (!e.ctrlKey || !doc) return;
+  if (!e.ctrlKey || !doc || drawer.classList.contains("open")) return;
   e.preventDefault();
   const rc = viewer.getBoundingClientRect();
   setZoom(zoom * Math.exp(-e.deltaY * 0.0025), e.clientX - rc.left, e.clientY - rc.top);
@@ -567,6 +593,12 @@ const viewerRO = new ResizeObserver(() => {
   }, 120);
 });
 viewerRO.observe(viewer);
+
+/* Toucher la page en dehors d'un lien : affiche / masque les barres système (Android). */
+viewer.addEventListener("click", (e) => {
+  if (!doc || e.target.closest(".lnk") || Date.now() - pinchEnd < 500) return;
+  try { window.DFAndroid?.toggleBars(); } catch {}
+});
 
 /* Navigation latérale à la souris : glisser la page (le tactile défile nativement). */
 let drag = null;
@@ -598,8 +630,17 @@ viewer.addEventListener("dragstart", (e) => e.preventDefault());
 /* =====================================================================
  * Menu (masqué par défaut)
  * ===================================================================== */
-function openDrawer() { renderDrawer(); drawer.classList.add("open"); scrim.classList.add("open"); drawer.setAttribute("aria-hidden", "false"); }
-function closeDrawer() { drawer.classList.remove("open"); scrim.classList.remove("open"); drawer.setAttribute("aria-hidden", "true"); }
+function openDrawer() {
+  renderDrawer();
+  document.body.classList.add("menu");      // gèle le livre en arrière-plan
+  drawer.classList.add("open"); scrim.classList.add("open"); drawer.setAttribute("aria-hidden", "false");
+}
+function closeDrawer() {
+  document.body.classList.remove("menu");
+  drawer.classList.remove("open"); scrim.classList.remove("open"); drawer.setAttribute("aria-hidden", "true");
+}
+// molette ou glissement sur le voile : aucun effet sur le livre
+for (const ev of ["wheel", "touchmove"]) scrim.addEventListener(ev, (e) => e.preventDefault(), { passive: false });
 menuBtn.addEventListener("click", () => drawer.classList.contains("open") ? closeDrawer() : openDrawer());
 scrim.addEventListener("click", closeDrawer);
 
@@ -642,6 +683,7 @@ drawer.addEventListener("click", (e) => {
   if (t.dataset.z) {
     const v = t.dataset.z;
     setZoom(v === "+" ? zoom * 1.25 : v === "-" ? zoom / 1.25 : 1);
+    viewer.scrollLeft = (viewer.scrollWidth - viewer.clientWidth) / 2;   // centré sur la page
   } else if (t.dataset.link != null) {
     const l = book.links[+t.dataset.link];
     backStack.push(savePosition());

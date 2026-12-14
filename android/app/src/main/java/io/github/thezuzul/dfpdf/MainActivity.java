@@ -22,6 +22,7 @@ import android.view.View;
 import android.view.Window;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
+import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
@@ -50,6 +51,7 @@ public class MainActivity extends Activity {
     private ValueCallback<Uri[]> fileCallback;
     private volatile Uri sharedUri;   // PDF reçu par « Ouvrir avec »
     private boolean pageReady = false;
+    private boolean barsVisible = false;   // barres système affichées par un toucher sur la page
 
     @Override
     protected void onCreate(Bundle state) {
@@ -106,6 +108,17 @@ public class MainActivity extends Activity {
                 return true;
             }
         });
+
+        // Pont minimal : la page (locale) peut seulement afficher / masquer les barres système.
+        web.addJavascriptInterface(new Object() {
+            @JavascriptInterface
+            public void toggleBars() {
+                runOnUiThread(() -> {
+                    barsVisible = !barsVisible;
+                    if (barsVisible) showSystemBars(); else hideSystemBars();
+                });
+            }
+        }, "DFAndroid");
 
         handleIntent(getIntent());
         if (state == null) web.loadUrl(BASE + "index.html");
@@ -187,7 +200,7 @@ public class MainActivity extends Activity {
     @Override
     public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
-        if (hasFocus) hideSystemBars();
+        if (hasFocus && !barsVisible) hideSystemBars();
     }
 
     /** Plein écran immersif : un glissement depuis le bord fait réapparaître les barres. */
@@ -204,6 +217,17 @@ public class MainActivity extends Activity {
                 | View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
                 | View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
                 | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN);
+        }
+    }
+
+    @SuppressWarnings("deprecation")
+    private void showSystemBars() {
+        if (Build.VERSION.SDK_INT >= 30) {
+            WindowInsetsController c = getWindow().getInsetsController();
+            if (c != null) c.show(WindowInsets.Type.systemBars());
+        } else {
+            getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN);
         }
     }
 

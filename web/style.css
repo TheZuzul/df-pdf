@@ -35,7 +35,7 @@ button { font: inherit; color: inherit; }
 [hidden] { display: none !important; }
 
 /* ---------- lecteur ---------- */
-#viewer { position: fixed; inset: 0; overflow: auto; touch-action: pan-x pan-y; scrollbar-gutter: stable; background: var(--bg);
+#viewer { position: fixed; inset: 0; overflow: auto; touch-action: pan-y; scrollbar-gutter: stable; background: var(--bg);
           -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
 #pages { width: max-content; min-width: 100%; padding: 0 0 40vh; will-change: transform; }
 .page { position: relative; margin: 0 auto 6px; background: #fff; box-shadow: 0 1px 6px #0006; }
@@ -46,10 +46,10 @@ body.dark .cv canvas { filter: invert(.88) hue-rotate(180deg); }   /* pages somb
 body.grab #viewer { cursor: grabbing; }
 /* repère du paragraphe d'arrivée */
 .hl { position: absolute; pointer-events: none; border: 3px solid var(--gold); border-radius: 6px;
-      background: rgba(201, 162, 74, .28); box-shadow: 0 0 0 4px rgba(201, 162, 74, .25); animation: hlp 1s ease-in-out 3; }
+      background: rgba(201, 162, 74, .22); }
 .hl.band { border-width: 0 0 0 6px; border-radius: 0; left: 0; right: 0; height: 2.2%; background: rgba(201, 162, 74, .18); box-shadow: none; }
-@keyframes hlp { 50% { box-shadow: 0 0 0 12px rgba(201, 162, 74, 0); transform: scale(1.12); } }
-@media (prefers-reduced-motion: reduce) { .hl { animation: none; } }
+body.menu #viewer { overflow: hidden; touch-action: none; }   /* livre figé quand le menu est ouvert */
+#drawer { overscroll-behavior: contain; }
 .links { position: absolute; inset: 0; }
 .lnk { position: absolute; display: block; border-radius: 3px; }
 .lnk:active, .lnk:focus-visible { background: rgba(217, 169, 55, .35); outline: 2px solid rgba(142, 27, 20, .55); }
