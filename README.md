@@ -17,6 +17,8 @@ tablette (Android) et ordinateur (page HTML autonome).
    En zoom, le défilement reste vertical : la position latérale ne bouge que pour un geste
    franchement horizontal (ou en glissant à la souris).
 6. **Mode sombre** : passe le pdf en dark mode, idéal pour lire dans le noir au lit sous la couette comme quand on avait 8 ans.
+   Les illustrations gardent leurs couleurs d'origine ; un interrupteur (menu › Affichage)
+   permet de tout inverser, utile pour les livres scannés.
 
 Chaque page, couverture comprise, s'ouvre à la largeur de l'écran.
 Toucher la page en dehors d'un lien affiche ou masque les barres du téléphone / de la tablette.
