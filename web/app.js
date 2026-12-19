@@ -281,8 +281,9 @@ async function renderPage(p) {
   // borne le nombre de pixels du canevas
   const px = (p.w * pdfScaleWanted) * (p.h * pdfScaleWanted);
   const scale = px > MAX_CANVAS_PX ? pdfScaleWanted * Math.sqrt(MAX_CANVAS_PX / px) : pdfScaleWanted;
-  if (p.rendered && Math.abs(p.rendered - scale) / scale < 0.02) return;
-  if (p.task) { if (p.taskScale === scale) return; p.task.cancel(); }
+  const mode = renderMode();
+  if (p.rendered && p.mode === mode && Math.abs(p.rendered - scale) / scale < 0.02) return;
+  if (p.task) { if (p.taskScale === scale && p.taskMode === mode) return; p.task.cancel(); }
   const myDoc = doc;
   try {
     const pr = p.proxy || (p.proxy = await doc.getPage(p.n));
@@ -291,19 +292,57 @@ async function renderPage(p) {
     const canvas = document.createElement("canvas");
     canvas.width = Math.floor(vp.width);
     canvas.height = Math.floor(vp.height);
-    p.taskScale = scale;
-    p.task = pr.render({ canvas, canvasContext: canvas.getContext("2d"), viewport: vp });
+    p.taskScale = scale; p.taskMode = mode;
+    p.task = pr.render({ canvas, canvasContext: canvas.getContext("2d"), viewport: vp, recordImages: mode === "img" });
     await p.task.promise;
     p.task = null;
     if (doc !== myDoc) return;
+    if (mode === "img") darkKeepImages(canvas, pr.imageCoordinates);
     p.wrap.textContent = "";
     p.wrap.append(canvas);
-    p.rendered = scale;
+    p.rendered = scale; p.mode = mode;
     if (!p.linksDone) await buildLinks(p, pr);
   } catch (e) {
     p.task = null;
     if (e?.name !== "RenderingCancelledException") console.warn("rendu p." + p.n, e);
   }
+}
+
+/* Mode sombre :
+ *  - "inv" : toute la page est inversée par un filtre CSS (texte et illustrations) ;
+ *  - "img" : la page est inversée dans le canevas, puis les illustrations sont
+ *            recopiées dans leurs couleurs d'origine (positions fournies par PDF.js).
+ * Une page entièrement scannée est une seule image : elle reste alors claire. */
+function renderMode() {
+  if (meta.prefs.dark === false) return "light";
+  return meta.prefs.darkImg === false ? "inv" : "img";
+}
+function darkKeepImages(canvas, coords) {
+  const W = canvas.width, H = canvas.height;
+  const orig = document.createElement("canvas");
+  orig.width = W; orig.height = H;
+  orig.getContext("2d").drawImage(canvas, 0, 0);
+  const ctx = canvas.getContext("2d");
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.filter = "invert(.88) hue-rotate(180deg)";
+  ctx.drawImage(orig, 0, 0);
+  ctx.filter = "none";
+  if (coords && coords.length) {
+    ctx.beginPath();
+    for (let i = 0; i + 5 < coords.length; i += 6) {
+      // trois sommets du parallélogramme de l'image (fractions du canevas)
+      const ax = coords[i] * W, ay = coords[i + 1] * H;
+      const bx = coords[i + 2] * W, by = coords[i + 3] * H;
+      const cx = coords[i + 4] * W, cy = coords[i + 5] * H;
+      if (Math.abs((cx - ax) * (by - ay) - (cy - ay) * (bx - ax)) < 64) continue;  // trop petit
+      ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.lineTo(bx + cx - ax, by + cy - ay); ctx.lineTo(cx, cy); ctx.closePath();
+    }
+    ctx.clip();
+    ctx.drawImage(orig, 0, 0);
+  }
+  ctx.restore();
+  orig.width = orig.height = 0;   // libère la mémoire
 }
 
 /* =====================================================================
@@ -719,12 +758,21 @@ function removeBook(id) {
 
 /* ---------- mode sombre (activé par défaut) ---------- */
 function applyTheme() {
-  const dark = meta.prefs.dark !== false;
+  const dark = meta.prefs.dark !== false, img = meta.prefs.darkImg !== false;
   document.body.classList.toggle("dark", dark);
+  document.body.classList.toggle("imgorig", dark && img);
   document.querySelectorAll(".darkSw").forEach((c) => (c.checked = dark));
+  document.querySelectorAll(".imgSw").forEach((c) => (c.checked = img));
+  document.querySelectorAll(".imgRow").forEach((r) => (r.hidden = !dark));   // seulement en mode sombre
+  if (pages.length) scheduleRender();   // les pages se redessinent dans le nouveau mode
   document.querySelector('meta[name="theme-color"]')?.setAttribute("content", dark ? "#121110" : "#cfc9bf");
 }
 document.addEventListener("change", (e) => {
+  if (e.target.classList?.contains("imgSw")) {
+    meta.prefs.darkImg = e.target.checked;
+    saveMeta(); applyTheme();
+    return;
+  }
   if (!e.target.classList?.contains("darkSw")) return;
   meta.prefs.dark = e.target.checked;
   saveMeta();

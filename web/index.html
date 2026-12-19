@@ -47,7 +47,8 @@ window.DF = (() => {
 </head>
 <body class="dark">
 <script>/* thème appliqué avant l'affichage (sombre par défaut) */
-try { const m = JSON.parse(localStorage.getItem("dfpdf.meta.v1") || "{}"); if (m.prefs && m.prefs.dark === false) document.body.classList.remove("dark"); } catch (e) {}
+try { const m = JSON.parse(localStorage.getItem("dfpdf.meta.v1") || "{}"); if (m.prefs && m.prefs.dark === false) document.body.classList.remove("dark");
+else if (!(m.prefs && m.prefs.darkImg === false)) document.body.classList.add("imgorig"); } catch (e) {}
 </script>
 <div id="viewer"><div id="pages"></div></div>
 <div id="pageInd"></div>
@@ -69,6 +70,7 @@ try { const m = JSON.parse(localStorage.getItem("dfpdf.meta.v1") || "{}"); if (m
   <ul id="dLib"></ul>
   <h2>Affichage</h2>
   <label class="switch"><span>Mode sombre</span><input type="checkbox" role="switch" class="darkSw"></label>
+  <label class="switch sub imgRow"><span>Illustrations en couleurs d'origine</span><input type="checkbox" role="switch" class="imgSw"></label>
   <button id="btnSet" class="btn wide" aria-expanded="false" aria-controls="btnPanel">Couleur du bouton de menu…</button>
   <div id="btnPanel" hidden>
     <div class="swrow"><div id="btnSwatches"></div>
